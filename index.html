@@ -43,6 +43,7 @@ const GRUPOS=[
  {k:'df',t:'DIRECCIÓN FACULTATIVA',noEnt:true,cargos:['Coordinador de seguridad y salud','Dirección de obra','Dirección de la ejecución','Otros técnicos']},
  {k:'otros',t:'OTROS INTERVINIENTES',noEnt:true,cargos:['Subcontrata','Trabajador autónomo','Delegado de prevención','Técnico de prevención','Otros']}];
 const VAL=[
+ {k:'ess',t:'Estudio o estudio básico de seguridad y salud',e:['Estudio de seguridad y salud','Estudio básico de seguridad y salud','Pendiente de recibir']},
  {k:'desig',t:'Designación del coordinador de seguridad y salud',e:['Pendiente','Designado']},
  {k:'pss',t:'Aprobación del plan de seguridad y salud',e:['Pendiente','Aprobado']},
  {k:'apertura',t:'Comunicación de apertura del centro de trabajo',e:['Pendiente','Presentada']},
@@ -57,8 +58,9 @@ const limTxt=i=>(limite(i)<new Date()?'Plazo vencido el ':'Remitir copia a la In
 const CHKS={'':'—',ok:'✔',no:'✘',na:'n/a'};
 const CHK0=['Acceso a la obra controlado; cerramiento y señalización exteriores','Plan de seguridad y salud en obra y accesible','Libro de incidencias en obra y custodiado','Empresas y trabajadores: documentación al día','Recurso preventivo presente cuando procede','Uso de equipos de protección individual','Protecciones colectivas (barandillas, redes, huecos, bordes de forjado)','Andamios y medios auxiliares: montaje y estado','Trabajos en altura y en cubiertas','Maquinaria y medios de elevación','Instalación eléctrica provisional y cuadros','Orden y limpieza, acopios y vías de circulación','Instalaciones de higiene y bienestar','Señalización y vallado de zonas de riesgo'];
 const INC=id=>S.incs.find(x=>x.id===id);
-const libroTxt=i=>{const o=S.obras.find(x=>x.id===i.obraId)||{},rf=i.reitera?S.incs.find(x=>x.id===i.reitera):null;
-  return `${fmtC(i.fecha)} ${i.hora||''} · ${gv(i.grav).t.toUpperCase()}${i.zona?' · '+i.zona:''}. ${String(i.texto||'').trim()} ${rf?'Reitera la anotación nº '+rf.num+'.':(i.reitera?'Reitera una anotación anterior.':'Nueva observación.')}`};
+const libroTxt=i=>{const rf=i.reitera?S.incs.find(x=>x.id===i.reitera):null;
+  const pz=i.grav==='par'?' Se ordena la paralización de '+(i.parAlcance==='obra'?'la totalidad de la obra':(i.parTajo?'los tajos: '+String(i.parTajo).trim():'los tajos indicados'))+'.':'';
+  return `${fmtC(i.fecha)} ${i.hora||''} · ${gv(i.grav).t.toUpperCase()}${i.zona?' · '+i.zona:''}. ${fin(i.texto)}${pz} ${rf?'Reitera la anotación nº '+rf.num+'.':(i.reitera?'Reitera una anotación anterior.':'Nueva observación.')}`};
 const ordenar=(g,ps)=>g.k!=='df'?ps:[...ps].sort((a,b)=>{const f=p=>{const x=g.cargos.indexOf(p.cargo);return x<0?99:x};return f(a)-f(b)});
 function migrar(){S.obras.forEach(o=>{
   if(o.v===2){o.personas=o.personas||[];return}
@@ -83,7 +85,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:1,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='1.0',FECHA_V='19/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='1.1',FECHA_V='19/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE VISITA DE COORDINACIÓN DE SEGURIDAD Y SALUD';
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -99,7 +101,7 @@ const obraOf=a=>S.obras.find(o=>o.id===a.obraId);
 const O=()=>S.obras.find(x=>x.id===view.id);
 const target=t=>t==='s'?S.studio:t==='f'?S.fmt:t==='o'?O():A();
 function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.actas=S.actas||[];S.incs=S.incs||[];if(!S.chk)S.chk=CHK0.map(t=>({id:uid(),t}));
-  S.obras.forEach(o=>{o.logos=o.logos||[];o.val=o.val||{};VAL.forEach(v=>{o.val[v.k]=o.val[v.k]||{est:'',fecha:'',ref:''}});o.otrasVal=o.otrasVal||'';o.cinc=+o.cinc||0});migrar()}
+  S.obras.forEach(o=>{o.logos=o.logos||[];o.val=o.val||{};VAL.forEach(v=>{o.val[v.k]=o.val[v.k]||{est:'',fecha:'',ref:''}});o.otrasVal=o.otrasVal||'';o.pssMod=o.pssMod||[];o.cinc=+o.cinc||0});migrar()}
 function go(name,id){view={name,id};render();scrollTo(0,0)}
 function render(){
   $('#app').innerHTML=({home:vHome,obra:vObra,acta:vActa,ajustes:vAjustes,acerca:vAcerca})[view.name]();
@@ -110,6 +112,8 @@ function vHome(){
   let h='<button class="big" onclick="nuevaObra()">+ Nueva obra</button><label style="display:block;text-align:center;background:#e3e8ef;color:#00838f;padding:13px;border-radius:8px;margin:4px 0">📥 Importar obra desde archivo<input type="file" accept=".json,application/json" multiple hidden onchange="importarObra(this)"></label><div style="height:12px"></div>';
   const pp=S.incs.filter(i=>insp(i)&&!i.remitida);
   if(pp.length)h+=`<div class="card" style="border-left:8px solid #b3261e"><h3>⏰ Pendiente de remitir a la Inspección</h3>${pp.map(i=>{const o=S.obras.find(x=>x.id===i.obraId)||{};const late=limite(i)<new Date();return `<div class="chk" onclick="go('acta','${i.actaId}')"><span><b>${esc(o.expediente)} · Incidencia ${i.num} (${gv(i.grav).t})</b><br><small style="color:${late?'#b3261e':'#777'}">${limTxt(i)}</small></span></div>`}).join('')}</div>`;
+  const pv=S.incs.filter(i=>i.grav==='par'&&!i.reanFecha);
+  if(pv.length)h+=`<div class="card" style="border-left:8px solid #b3261e"><h3>Paralizaciones vigentes</h3>${pv.map(i=>{const o=S.obras.find(x=>x.id===i.obraId)||{};return `<div class="chk" onclick="go('acta','${i.actaId}')"><span><b>${esc(o.expediente)} · Incidencia ${i.num}</b><br><small>${i.parAlcance==='obra'?'Totalidad de la obra':esc(i.parTajo)||'Tajos sin indicar'} · desde ${fmtC(i.fecha)}</small></span></div>`}).join('')}</div>`;
   if(!S.obras.length)h+='<p class="mut">Crea tu primera obra y revisa antes los Ajustes (⚙): logo, estudio, firmante, formato y check list.</p>';
   S.obras.forEach(o=>{
     const as=S.actas.filter(a=>a.obraId===o.id).sort((a,b)=>b.numero-a.numero);
@@ -171,7 +175,7 @@ function vAjustes(){const s=S.studio,f=S.fmt;
   <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por obra (nombre del expediente)</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se comparten con el menú de Android.</p>'}</div>
   <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «seguridad-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:#00838f;padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
   <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
-function nuevaObra(){const o={id:uid(),expediente:'',obra:'',situacion:'',licencia:'',lugar:'',contador:0,color:'#b2ebf2',logos:[],personas:[],promotor:'',contrata:'',proyecto:'',v:2,val:{},otrasVal:'',cinc:0};VAL.forEach(v=>o.val[v.k]={est:'',fecha:'',ref:''});S.obras.push(o);save();go('obra',o.id)}
+function nuevaObra(){const o={id:uid(),expediente:'',obra:'',situacion:'',licencia:'',lugar:'',contador:0,color:'#b2ebf2',logos:[],personas:[],promotor:'',contrata:'',proyecto:'',v:2,val:{},otrasVal:'',pssMod:[],cinc:0};VAL.forEach(v=>o.val[v.k]={est:'',fecha:'',ref:''});S.obras.push(o);save();go('obra',o.id)}
 function delObra(){if(confirm('¿Borrar la obra, sus actas y sus incidencias?')){S.actas=S.actas.filter(a=>a.obraId!==view.id);S.incs=S.incs.filter(i=>i.obraId!==view.id);S.obras=S.obras.filter(o=>o.id!==view.id);save();go('home')}}
 function nuevaActa(oid){const o=S.obras.find(x=>x.id===oid);const prev=S.actas.filter(a=>a.obraId===oid).sort((a,b)=>b.numero-a.numero)[0];
   const n=(+o.contador||0)+1;o.contador=n;
@@ -209,11 +213,16 @@ function incUI(i){const g=gv(i.grav),r=insp(i),late=r&&!i.remitida&&limite(i)<ne
   <div class="row"><div><label>Hora</label><input type="time" value="${esc(i.hora)}" oninput="INC('${i.id}').hora=this.value;save();refInc('${i.id}')"></div><div><label>Zona o empresa</label><input type="text" value="${esc(i.zona)}" oninput="INC('${i.id}').zona=this.value;save();refInc('${i.id}')"></div></div>
   <label>Descripción</label><textarea id="it${i.id}" oninput="INC('${i.id}').texto=this.value;save();refInc('${i.id}')">${esc(i.texto)}</textarea><button class="sec" onclick="dictar('it${i.id}')">🎤 Dictar</button>
   ${r?`<div id="dl${i.id}" style="margin:6px 0;font-weight:bold;color:${late?'#b3261e':'#9a5b00'}">⏰ ${limTxt(i)}</div><label class="chk" style="border:0"><input type="checkbox" ${i.remitida?'checked':''} onchange="INC('${i.id}').remitida=this.checked;save();render()">Copia remitida a la Inspección de Trabajo</label>`:''}
+  <label class="chk" style="border:0"><input type="checkbox" ${i.notifContr?'checked':''} onchange="INC('${i.id}').notifContr=this.checked;save()">Notificada al contratista afectado</label><label class="chk" style="border:0"><input type="checkbox" ${i.notifRep?'checked':''} onchange="INC('${i.id}').notifRep=this.checked;save()">Notificada a los representantes de sus trabajadores</label>
+  ${i.grav==='par'?`<div style="border-top:1px solid #ddd;margin-top:8px;padding-top:6px"><b>Paralización</b><label>Alcance</label><select onchange="INC('${i.id}').parAlcance=this.value;save();render()"><option value="tajo" ${i.parAlcance==='obra'?'':'selected'}>Tajo o tajos concretos</option><option value="obra" ${i.parAlcance==='obra'?'selected':''}>Totalidad de la obra</option></select>${i.parAlcance==='obra'?'':`<label>Tajos o zonas paralizadas</label><input type="text" value="${esc(i.parTajo)}" oninput="INC('${i.id}').parTajo=this.value;save();refInc('${i.id}')">`}<label class="chk" style="border:0"><input type="checkbox" ${i.parContr?'checked':''} onchange="INC('${i.id}').parContr=this.checked;save()">Comunicada a los contratistas y subcontratistas afectados</label><label class="chk" style="border:0"><input type="checkbox" ${i.parRep?'checked':''} onchange="INC('${i.id}').parRep=this.checked;save()">Comunicada a los representantes de los trabajadores</label><div class="row"><div><label>Reanudación (fecha)</label><input type="date" value="${esc(i.reanFecha)}" onchange="INC('${i.id}').reanFecha=this.value;save()"></div><div><label>Hora</label><input type="time" value="${esc(i.reanHora)}" onchange="INC('${i.id}').reanHora=this.value;save()"></div></div></div>`:''}
   <label>Texto para el libro de incidencias</label><div id="lb${i.id}" class="mut" style="background:#f2f4f7;padding:8px;border-radius:8px;white-space:pre-wrap">${esc(libroTxt(i))}</div>
   <label class="chk" style="border:0"><input type="checkbox" ${i.libro?'checked':''} onchange="INC('${i.id}').libro=this.checked;save()">Transcrita al libro</label>
   <div>${(i.fotos||[]).map((f,k)=>`<span class="th"><img src="${f.data}"><button class="red" onclick="delFotoInc('${i.id}',${k})">✕</button></span>`).join('')}</div>
   <label style="${bt}">📷 Foto<input type="file" accept="image/*" capture="environment" hidden onchange="addFotosInc(this,'${i.id}')"></label><label style="${bt}">🖼 Galería<input type="file" accept="image/*" multiple hidden onchange="addFotosInc(this,'${i.id}')"></label><button class="red" onclick="delInc('${i.id}')">Borrar incidencia</button></div>`}
-function valUI(o){return `<div class="card"><h3>Validaciones del coordinador</h3>${VAL.map(v=>{const x=o.val[v.k];return `<div style="margin:10px 0;padding-top:8px;border-top:1px solid #ddd"><b>${v.t}</b><div class="row" style="margin-top:4px"><select onchange="O().val.${v.k}.est=this.value;save()">${opts(['',...v.e],x.est)}</select><input type="date" value="${esc(x.fecha)}" onchange="O().val.${v.k}.fecha=this.value;save()"></div><input type="text" placeholder="Referencia (nº de acta, expediente, nº de libro…)" value="${esc(x.ref)}" oninput="O().val.${v.k}.ref=this.value;save()" style="margin-top:6px"></div>`}).join('')}<label>Otras validaciones</label><textarea data-t="o" data-k="otrasVal" style="min-height:70px">${esc(o.otrasVal)}</textarea></div>`}
+function modUI(o){return (o.pssMod||[]).map((m,j)=>`<div class="row" style="margin-top:6px"><input type="date" value="${esc(m.fecha)}" onchange="O().pssMod[${j}].fecha=this.value;save()"><input type="text" placeholder="Modificación nº ${j+1}: referencia" value="${esc(m.ref)}" oninput="O().pssMod[${j}].ref=this.value;save()"><button class="red" onclick="delMod(${j})">✕</button></div>`).join('')+'<button class="sec" onclick="addMod()">+ Modificación aprobada del plan</button>'}
+function addMod(){O().pssMod.push({fecha:'',ref:''});save();render()}
+function delMod(j){O().pssMod.splice(j,1);save();render()}
+function valUI(o){return `<div class="card"><h3>Validaciones del coordinador</h3>${VAL.map(v=>{const x=o.val[v.k];return `<div style="margin:10px 0;padding-top:8px;border-top:1px solid #ddd"><b>${v.t}</b><div class="row" style="margin-top:4px"><select onchange="O().val.${v.k}.est=this.value;save()">${opts(['',...v.e],x.est)}</select><input type="date" value="${esc(x.fecha)}" onchange="O().val.${v.k}.fecha=this.value;save()"></div><input type="text" placeholder="Referencia (nº de acta, expediente, nº de libro…)" value="${esc(x.ref)}" oninput="O().val.${v.k}.ref=this.value;save()" style="margin-top:6px">${v.k==='pss'?modUI(o):''}</div>`}).join('')}<label>Otras validaciones</label><textarea data-t="o" data-k="otrasVal" style="min-height:70px">${esc(o.otrasVal)}</textarea></div>`}
 function chkUI(){return `<div class="card"><h3>Check list de visita</h3><p class="mut">Plantilla de puntos de control. Cada acta nueva usa una copia de esta lista; los cambios no afectan a las actas ya creadas.</p>${S.chk.map((c,i)=>`<div class="row" style="margin:4px 0"><input type="text" value="${esc(c.t)}" oninput="S.chk[${i}].t=this.value;save()"><button class="red" onclick="delChk(${i})">✕</button></div>`).join('')}<div class="row"><input type="text" id="nchk" placeholder="Nuevo punto de control"><button onclick="addChk()">Añadir</button></div></div>`}
 function addChk(){const t=$('#nchk').value.trim();if(!t)return;S.chk.push({id:uid(),t});save();render()}
 function delChk(i){S.chk.splice(i,1);save();render()}
@@ -345,9 +354,11 @@ async function generar0(){
   const rf=row([cell(pp('FECHA',{b:true,c:fc,after:0}),c1,{fill,va:vc}),cell(pp(fmtC(a.fecha),{after:0}),c2,{va:vc}),cell(pp('ACTA Nº',{b:true,c:fc,after:0}),c1,{fill,va:vc}),cell(pp(String(a.numero),{b:true,al:AL.RIGHT,s:sz+12,after:0}),c2,{va:vc})]);
   const info=[['EXPEDIENTE',o.expediente],['OBRA',o.obra],['SITUACIÓN',o.situacion],['LICENCIA',o.licencia]];
   kids.push(table([rf,...info.map(([k,v])=>row([cell(pp(k,{b:true,c:fc}),c1,{fill}),cell(pp(v),W-c1,{span:3})]))],[c1,c2,c1,c2]));
-  {const vr=VAL.filter(v=>{const x=(o.val||{})[v.k]||{};return x.est||x.fecha||x.ref}),ov=String(o.otrasVal||'').trim();
-  if(vr.length||ov){kids.push(title('SITUACIÓN DOCUMENTAL'));
-    if(vr.length)kids.push(table([row([cell(pp('Documento o trámite',{b:true,c:fc}),3500,{fill}),cell(pp('Estado',{b:true,c:fc}),2300,{fill}),cell(pp('Fecha',{b:true,c:fc}),1300,{fill}),cell(pp('Referencia',{b:true,c:fc}),1972,{fill})]),...vr.map(v=>{const x=o.val[v.k];return row([cell(pp(v.t),3500),cell(pp(x.est||''),2300),cell(pp(fmtC(x.fecha)),1300),cell(pp(x.ref||''),1972)])})],[3500,2300,1300,1972]));
+  {const rows=[];VAL.forEach(v=>{const x=(o.val||{})[v.k]||{};if(x.est||x.fecha||x.ref)rows.push([v.t,x.est||'',x.fecha,x.ref||'']);
+    if(v.k==='pss')(o.pssMod||[]).forEach((m,j)=>{if(m.fecha||m.ref)rows.push(['Modificación nº '+(j+1)+' del plan de seguridad y salud','Aprobada',m.fecha,m.ref||''])})});
+  const ov=String(o.otrasVal||'').trim();
+  if(rows.length||ov){kids.push(title('SITUACIÓN DOCUMENTAL'));
+    if(rows.length)kids.push(table([row([cell(pp('Documento o trámite',{b:true,c:fc}),3500,{fill}),cell(pp('Estado',{b:true,c:fc}),2300,{fill}),cell(pp('Fecha',{b:true,c:fc}),1300,{fill}),cell(pp('Referencia',{b:true,c:fc}),1972,{fill})]),...rows.map(r=>row([cell(pp(r[0]),3500),cell(pp(r[1]),2300),cell(pp(fmtC(r[2])),1300),cell(pp(r[3]),1972)]))],[3500,2300,1300,1972]));
     if(ov){kids.push(new d.Paragraph({spacing:{before:80},children:[]}));kids.push(...pp('Otras validaciones: '+ov,{al:AL.JUSTIFIED}))}}}
   kids.push(title('ASISTENTES'));
   const tint=fill.match(/../g).map(h=>Math.round(parseInt(h,16)*.35+255*.65).toString(16).padStart(2,'0')).join('').toUpperCase();
@@ -371,6 +382,8 @@ async function generar0(){
   nuevI.forEach(i=>{const rf=i.reitera?S.incs.find(x=>x.id===i.reitera):null;
     const fl=[rf?'Reitera la incidencia nº '+rf.num+'.':(i.reitera?'Reitera una anotación anterior.':'Nueva observación.')];
     if(insp(i))fl.push('Debe remitirse copia a la Inspección de Trabajo y Seguridad Social antes del '+fmtLim(i)+'.');
+    fl.push('Notificación al contratista afectado: '+(i.notifContr?'sí':'pendiente')+'. Notificación a los representantes de sus trabajadores: '+(i.notifRep?'sí':'pendiente')+'.');
+    if(i.grav==='par')fl.push('Paralización de '+(i.parAlcance==='obra'?'la totalidad de la obra':(i.parTajo?'los tajos: '+i.parTajo:'los tajos indicados'))+'. Comunicada a contratistas y subcontratistas afectados: '+(i.parContr?'sí':'pendiente')+'. Comunicada a los representantes de los trabajadores: '+(i.parRep?'sí':'pendiente')+'. '+(i.reanFecha?'Reanudación: '+fmtC(i.reanFecha)+(i.reanHora?' '+i.reanHora:'')+'.':'Paralización vigente.'));
     kids.push(table([row([cell(pp('Incidencia nº '+i.num+' · '+gv(i.grav).t.toUpperCase()+' · '+fmtC(i.fecha)+(i.hora?' '+i.hora:'')+(i.zona?' · '+i.zona:''),{b:true,c:fc,after:0}),W,{fill})]),row([cell(pp(capitalizar(i.texto||''),{al:AL.JUSTIFIED}),W)]),row([cell(pp(fl.join(' '),{s:sz-2,after:0}),W,{fill:tint})])],[W]));
     kids.push(new d.Paragraph({spacing:{after:80},children:[]}))});
   kids.push(title('OBSERVACIONES'));kids.push(...pp(capitalizar(a.observaciones||''),{after:100,al:AL.JUSTIFIED}));

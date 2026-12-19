@@ -2,13 +2,14 @@
 
 Aplicación web (PWA) para redactar **actas de visita de coordinación de seguridad y salud** en obra y generar el documento Word.
 
-**Versión 1.0** · 19/12/2026 · Autor: Javier Peña Alcalde
+**Versión 1.1** · 19/12/2026 · Autor: Javier Peña Alcalde
 
 ## Qué hace
 
-- Datos de la obra y **validaciones del coordinador**: designación, aprobación del plan de seguridad y salud, apertura del centro de trabajo, libro de incidencias, libro de subcontratación y otras.
+- Datos de la obra y **validaciones del coordinador**: estudio o estudio básico, designación, aprobación del plan de seguridad y salud (con sus modificaciones), apertura del centro de trabajo, libro de incidencias, libro de subcontratación y otras.
 - **Check list** editable al inicio de cada acta (conforme / no conforme / no aplica).
 - **Incidencias** con gravedad (observación, advertencia, reiteración, paralización), seguimiento entre actas (corregida, persiste, reiterar) y aviso del plazo de 24 h para remitir copia a la Inspección de Trabajo.
+- Notificación de cada anotación al contratista afectado y a los representantes de sus trabajadores; registro de paralizaciones (alcance, comunicaciones y reanudación).
 - Texto de cada incidencia preparado para transcribirlo al libro de incidencias.
 - Observaciones, órdenes y fotos con marcas, como en ACTAS.
 - Copia de seguridad automática en carpeta y exportación/importación en JSON.
