@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SEGURIDAD</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#00838f">
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f2f4f7;color:#222}
+header.top{background:#00838f;color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
+header.top h1{font-size:18px;margin:0;flex:1}
+main{padding:12px;max-width:760px;margin:auto;padding-bottom:90px}
+.card{background:#fff;border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0002}
+label{display:block;font-size:13px;color:#555;margin:10px 0 3px}
+input[type=text],input[type=date],input[type=number],textarea,select{width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:8px;background:#fff}
+input[type=color]{width:70px;height:44px;padding:2px;border:1px solid #bbb;border-radius:8px;background:#fff}
+textarea{min-height:110px}
+button{font-size:16px;padding:11px 14px;border:0;border-radius:8px;background:#00838f;color:#fff;margin:4px 4px 4px 0}
+button.sec{background:#e3e8ef;color:#00838f}button.red{background:#b3261e}button.big{width:100%;padding:15px;font-size:18px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>button{flex:0 0 auto}
+.chk{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #eee}.chk input{width:22px;height:22px}
+.chk small{color:#777}
+.ph{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #eee}.ph img{width:96px;border-radius:6px}
+.ph .f{flex:1}h3{margin:6px 0}.mut{color:#666;font-size:14px}
+.lg{display:inline-block;text-align:center;margin:4px 8px 4px 0}.lg img{max-height:50px;max-width:140px;display:block;border:1px solid #ddd;padding:3px}
+.ann{position:fixed;inset:0;background:#111;z-index:50;display:flex;flex-direction:column}
+.ann .tb{display:flex;flex-wrap:wrap;gap:4px;padding:6px;background:#222;align-items:center}
+.ann .tb button{margin:0;padding:9px 11px;font-size:15px}.ann .tb button.on{outline:3px solid #fff}
+.ann .cv{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px}
+.ann canvas{max-width:100%;max-height:100%;touch-action:none;background:#000}
+.ann .sw{width:34px;height:34px;padding:0;border-radius:50%;border:2px solid #fff}
+.cb{min-width:58px;text-align:center;padding:7px;border-radius:8px;background:#eee;font-size:15px}.cb.ok{background:#c8e6c9;color:#1b5e20}.cb.no{background:#ffcdd2;color:#b71c1c}.cb.na{background:#e0e0e0;color:#555}
+.th{display:inline-block;position:relative;margin:4px 8px 4px 0}.th img{width:90px;border-radius:6px;display:block}.th button{position:absolute;top:-6px;right:-6px;margin:0;padding:2px 7px;font-size:13px;border-radius:50%}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;box-shadow:0 -2px 6px #0003}
+</style></head><body>
+<header class="top"><h1 id="tt">SEGURIDAD</h1><button class="sec" onclick="go('home')">Inicio</button><button class="sec" onclick="go('ajustes')">⚙</button></header>
+<main id="app"></main>
+<script src="https://unpkg.com/docx@9/dist/index.iife.js"></script>
+<script>
+const GRUPOS=[
+ {k:'promotor',t:'PROMOTOR',n:'Promotor',h:'persona, institución o empresa',cargos:['Responsable del contrato','Técnico municipal','Representante','Otros']},
+ {k:'contrata',t:'CONTRATA',n:'Empresa contratista',h:'empresa',cargos:['Jefe de obra','Encargado general','Recurso preventivo','Gerente','Otros']},
+ {k:'df',t:'DIRECCIÓN FACULTATIVA',noEnt:true,cargos:['Coordinador de seguridad y salud','Dirección de obra','Dirección de la ejecución','Otros técnicos']},
+ {k:'otros',t:'OTROS INTERVINIENTES',noEnt:true,cargos:['Subcontrata','Trabajador autónomo','Delegado de prevención','Técnico de prevención','Otros']}];
+const VAL=[
+ {k:'desig',t:'Designación del coordinador de seguridad y salud',e:['Pendiente','Designado']},
+ {k:'pss',t:'Aprobación del plan de seguridad y salud',e:['Pendiente','Aprobado']},
+ {k:'apertura',t:'Comunicación de apertura del centro de trabajo',e:['Pendiente','Presentada']},
+ {k:'libro',t:'Libro de incidencias',e:['Pendiente','Habilitado y en obra']},
+ {k:'sub',t:'Libro de subcontratación',e:['No procede','Pendiente','Existe y está al día']}];
+const GRAV=[{k:'obs',t:'Observación',c:'#1565c0'},{k:'adv',t:'Advertencia',c:'#e08a00'},{k:'reit',t:'Reiteración',c:'#d35400'},{k:'par',t:'Paralización',c:'#b3261e'}];
+const gv=k=>GRAV.find(g=>g.k===k)||GRAV[0];
+const insp=i=>i.grav==='reit'||i.grav==='par';
+const limite=i=>new Date(new Date(i.fecha+'T'+(i.hora||'12:00')).getTime()+864e5);
+const fmtLim=i=>{const l=limite(i);return l.toLocaleDateString('es-ES')+' a las '+l.toTimeString().slice(0,5)};
+const limTxt=i=>(limite(i)<new Date()?'Plazo vencido el ':'Remitir copia a la Inspección de Trabajo antes del ')+fmtLim(i);
+const CHKS={'':'—',ok:'✔',no:'✘',na:'n/a'};
+const CHK0=['Acceso a la obra controlado; cerramiento y señalización exteriores','Plan de seguridad y salud en obra y accesible','Libro de incidencias en obra y custodiado','Empresas y trabajadores: documentación al día','Recurso preventivo presente cuando procede','Uso de equipos de protección individual','Protecciones colectivas (barandillas, redes, huecos, bordes de forjado)','Andamios y medios auxiliares: montaje y estado','Trabajos en altura y en cubiertas','Maquinaria y medios de elevación','Instalación eléctrica provisional y cuadros','Orden y limpieza, acopios y vías de circulación','Instalaciones de higiene y bienestar','Señalización y vallado de zonas de riesgo'];
+const INC=id=>S.incs.find(x=>x.id===id);
+const libroTxt=i=>{const o=S.obras.find(x=>x.id===i.obraId)||{},rf=i.reitera?S.incs.find(x=>x.id===i.reitera):null;
+  return `${fmtC(i.fecha)} ${i.hora||''} · ${gv(i.grav).t.toUpperCase()}${i.zona?' · '+i.zona:''}. ${String(i.texto||'').trim()} ${rf?'Reitera la anotación nº '+rf.num+'.':(i.reitera?'Reitera una anotación anterior.':'Nueva observación.')}`};
+const ordenar=(g,ps)=>g.k!=='df'?ps:[...ps].sort((a,b)=>{const f=p=>{const x=g.cargos.indexOf(p.cargo);return x<0?99:x};return f(a)-f(b)});
+function migrar(){S.obras.forEach(o=>{
+  if(o.v===2){o.personas=o.personas||[];return}
+  const att=new Set((S.actas||[]).filter(a=>a.obraId===o.id).flatMap(a=>a.asistentes||[]));
+  const ent={},out=[];
+  (o.personas||[]).forEach(p=>{
+    if(p.grupo){out.push(p);return}
+    let g='df',c='',nombre=p.nombre||'';
+    const r=p.rol||'';
+    if(r==='Promotor')g='promotor';else if(r==='Contrata')g='contrata';else if(r==='Proyecto')g='proyecto';
+    else if(r==='Responsable municipal / técnicos municipales'){g='promotor';c='Técnico municipal'}
+    else c=r==='Otros'?'Otros técnicos':r;
+    if(!c&&g!=='df'){
+      const m=nombre.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
+      if(!m&&!ent[g]&&!o[g]&&!att.has(p.id)){o[g]=nombre;ent[g]=1;return}
+      if(m){nombre=m[1].trim();c=m[2].trim()}
+    }
+    out.push({id:p.id,grupo:g,cargo:c,nombre});
+  });
+  o.personas=out;o.promotor=o.promotor||'';o.contrata=o.contrata||'';o.proyecto=o.proyecto||'';o.v=2})}
+const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','Georgia','Segoe UI'];
+const FMT0={font:'Arial',size:10,porFila:1,alto:9.5,subcarpeta:false};
+let DIR=null;
+const hasDir=typeof window.showDirectoryPicker==='function';
+const VERSION='1.4.3',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
+const TITULO='ACTA DE VISITA DE COORDINACIÓN DE SEGURIDAD Y SALUD';
+const $=s=>document.querySelector(s);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const opts=(l,v)=>l.map(x=>`<option ${String(x)===String(v)?'selected':''}>${esc(x)}</option>`).join('');
+let S,view={name:'home'},T;
+const dbp=new Promise((res,rej)=>{const r=indexedDB.open('seguridad',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+const kvGet=async k=>{const db=await dbp;return new Promise(r=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result)})};
+const kvSet=async(k,v)=>{const db=await dbp;return new Promise(r=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>r()})};
+const save=()=>{clearTimeout(T);T=setTimeout(async()=>{await kvSet('state',S);autoCopia()},300)};
+const A=()=>S.actas.find(x=>x.id===view.id);
+const obraOf=a=>S.obras.find(o=>o.id===a.obraId);
+const O=()=>S.obras.find(x=>x.id===view.id);
+const target=t=>t==='s'?S.studio:t==='f'?S.fmt:t==='o'?O():A();
+function norm(){S.fmt=Object.assign({},FMT0,S.fmt||{});S.actas=S.actas||[];S.incs=S.incs||[];if(!S.chk)S.chk=CHK0.map(t=>({id:uid(),t}));
+  S.obras.forEach(o=>{o.logos=o.logos||[];o.val=o.val||{};VAL.forEach(v=>{o.val[v.k]=o.val[v.k]||{est:'',fecha:'',ref:''}});o.otrasVal=o.otrasVal||'';o.cinc=+o.cinc||0});migrar()}
+function go(name,id){view={name,id};render();scrollTo(0,0)}
+function render(){
+  $('#app').innerHTML=({home:vHome,obra:vObra,acta:vActa,ajustes:vAjustes,acerca:vAcerca})[view.name]();
+  $('#tt').textContent=({home:'SEGURIDAD',obra:'Obra',acta:'Acta',ajustes:'Ajustes',acerca:'Acerca de'})[view.name];
+  document.querySelectorAll('[data-k]').forEach(el=>{const h=()=>{const o=target(el.dataset.t);o[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;save()};el.oninput=h;el.onchange=h});
+}
+function vHome(){
+  let h='<button class="big" onclick="nuevaObra()">+ Nueva obra</button><label style="display:block;text-align:center;background:#e3e8ef;color:#00838f;padding:13px;border-radius:8px;margin:4px 0">📥 Importar obra desde archivo<input type="file" accept=".json,application/json" multiple hidden onchange="importarObra(this)"></label><div style="height:12px"></div>';
+  const pp=S.incs.filter(i=>insp(i)&&!i.remitida);
+  if(pp.length)h+=`<div class="card" style="border-left:8px solid #b3261e"><h3>⏰ Pendiente de remitir a la Inspección</h3>${pp.map(i=>{const o=S.obras.find(x=>x.id===i.obraId)||{};const late=limite(i)<new Date();return `<div class="chk" onclick="go('acta','${i.actaId}')"><span><b>${esc(o.expediente)} · Incidencia ${i.num} (${gv(i.grav).t})</b><br><small style="color:${late?'#b3261e':'#777'}">${limTxt(i)}</small></span></div>`}).join('')}</div>`;
+  if(!S.obras.length)h+='<p class="mut">Crea tu primera obra y revisa antes los Ajustes (⚙): logo, estudio, firmante, formato y check list.</p>';
+  S.obras.forEach(o=>{
+    const as=S.actas.filter(a=>a.obraId===o.id).sort((a,b)=>b.numero-a.numero);
+    const ab=S.incs.filter(i=>i.obraId===o.id&&i.estado==='abierta').length;
+    h+=`<div class="card" style="border-left:8px solid ${o.color||'#b2ebf2'}"><h3>${esc(o.expediente)||'(sin expediente)'}</h3><div class="mut">${esc(o.obra)}</div>
+    ${ab?`<div style="color:#b3261e;font-weight:bold;margin:4px 0">${ab} incidencia${ab>1?'s':''} abierta${ab>1?'s':''}</div>`:''}
+    <button onclick="nuevaActa('${o.id}')">+ Nueva acta (nº ${(+o.contador||0)+1})</button><button class="sec" onclick="go('obra','${o.id}')">Datos de la obra</button>
+    ${as.map(a=>`<div class="chk" onclick="go('acta','${a.id}')"><b>Acta ${a.numero}</b><small>${esc(a.fecha)} · ${S.incs.filter(i=>i.actaId===a.id).length} incid. · ${a.fotos.length} fotos</small></div>`).join('')}</div>`});
+  return h}
+function vObra(){const o=O();
+  return `<div class="card"><label>Expediente</label><input type="text" data-t="o" data-k="expediente" value="${esc(o.expediente)}">
+  <label>Obra</label><textarea data-t="o" data-k="obra">${esc(o.obra)}</textarea>
+  <label>Situación</label><input type="text" data-t="o" data-k="situacion" value="${esc(o.situacion)}">
+  <label>Licencia</label><input type="text" data-t="o" data-k="licencia" value="${esc(o.licencia)}">
+  <label>Localidad (para la firma)</label><input type="text" data-t="o" data-k="lugar" value="${esc(o.lugar)}">
+  <label>Último nº de acta emitida</label><input type="number" data-t="o" data-k="contador" value="${esc(o.contador)}">
+  <label>Color de sombreado de las tablas y títulos</label><input type="color" data-t="o" data-k="color" value="${o.color||'#b2ebf2'}"></div>
+  <div class="card"><h3>Logos de esta obra (ayuntamiento, etc.)</h3>${o.logos.map((l,i)=>`<div class="lg"><img src="${l.data}"><button class="red" onclick="delLogoObra(${i})">✕</button></div>`).join('')}
+  <label>Añadir logos</label><input type="file" accept="image/*" multiple onchange="addLogosObra(this)"><p class="mut">Salen en la cabecera, a la derecha. El logo del estudio (a la izquierda) se configura en Ajustes.</p></div>
+  ${valUI(o)}<div class="card"><h3>Agentes e intervinientes</h3>${GRUPOS.map(g=>grupoObraUI(g,o)).join('')}${addPersonaUI()}</div>
+  <button class="sec" onclick="go('home')">Volver</button><button onclick="exportarObra()">📤 Exportar obra</button><button class="red" onclick="delObra()">Borrar obra</button>`}
+function grupoObraUI(g,o){return `<div style="margin:10px 0;padding-top:8px;border-top:1px solid #ddd"><b>${g.t}</b>${g.noEnt?'':`<label>${g.n} (${g.h})</label><input type="text" data-t="o" data-k="${g.k}" value="${esc(o[g.k])}">`}${ordenar(g,o.personas.filter(p=>p.grupo===g.k)).map(p=>`<div class="chk"><div style="flex:1"><b>${esc(p.nombre)}</b><br><small>${esc(p.cargo)}</small></div><button class="red" onclick="delPersona('${p.id}')">✕</button></div>`).join('')}</div>`}
+function addPersonaUI(){return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid #ddd"><label>Añadir persona</label><select id="ng">${GRUPOS.map(g=>`<option value="${g.k}">${g.t}</option>`).join('')}</select>
+  <input type="text" id="nc" list="cargos" placeholder="Cargo o función (Jefe de obra, Dirección de obra…)" style="margin-top:6px"><datalist id="cargos">${[...new Set(GRUPOS.flatMap(g=>g.cargos))].map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+  <div class="row" style="margin-top:6px"><input type="text" id="nn" placeholder="Nombre y apellidos"><button onclick="addPersona()">Añadir</button></div></div>`}
+function asistUI(a,o){return GRUPOS.map(g=>{const ps=ordenar(g,o.personas.filter(p=>p.grupo===g.k));if(!ps.length)return '';
+  return `<div style="margin-top:10px"><b>${g.t}</b>${g.noEnt||!o[g.k]?'':` <span class="mut">· ${esc(o[g.k])}</span>`}</div>`+ps.map(p=>`<label class="chk"><input type="checkbox" ${a.asistentes.includes(p.id)?'checked':''} onchange="toggleAs('${p.id}',this.checked)"><span><b>${esc(p.nombre)}</b><br><small>${esc(p.cargo)}</small></span></label>`).join('')}).join('')}
+function vActa(){const a=A(),o=obraOf(a);
+  const nuevas=S.incs.filter(i=>i.actaId===a.id).sort((x,y)=>x.num-y.num);
+  const prev=S.incs.filter(i=>i.obraId===o.id&&i.actaId!==a.id&&i.actaNum<a.numero&&(i.estado==='abierta'||a.seg[i.id])).sort((x,y)=>x.num-y.num);
+  return `<div class="card"><b>${esc(o.expediente)}</b><div class="mut">${esc(o.obra)}</div>
+  <div class="row"><div><label>Acta nº</label><input type="number" data-t="a" data-k="numero" value="${esc(a.numero)}"></div><div><label>Fecha</label><input type="date" data-t="a" data-k="fecha" value="${esc(a.fecha)}"></div></div></div>
+  <div class="card"><h3>Asistentes</h3>${asistUI(a,o)||'<p class="mut">Sin intervinientes: añádelos aquí abajo.</p>'}${addPersonaUI()}</div>
+  <div class="card"><h3>Check list</h3><p class="mut">Toca cada punto: ✔ conforme · ✘ no conforme · n/a no aplica.</p>${a.items.map(c=>`<div class="chk" onclick="cycChk('${c.id}')"><span style="flex:1">${esc(c.t)}</span><b class="cb ${a.check[c.id]||''}">${CHKS[a.check[c.id]||'']}</b></div>`).join('')}</div>
+  ${prev.length?`<div class="card"><h3>Seguimiento de incidencias anteriores</h3>${prev.map(i=>{const g=gv(i.grav),k=a.seg[i.id]||'';return `<div style="border-left:8px solid ${g.c};padding:6px 8px;margin:8px 0;background:#fafafa"><b>Inc. ${i.num} · ${g.t}</b> <small>${fmtC(i.fecha)}${i.zona?' · '+esc(i.zona):''}</small><div style="margin:4px 0">${esc(i.texto)}</div><button class="${k==='corr'?'':'sec'}" onclick="setSeg('${i.id}','corr')">✔ Corregida</button><button class="${k==='pers'?'':'sec'}" onclick="setSeg('${i.id}','pers')">Persiste</button><button class="${k==='reit'?'':'sec'}" onclick="setSeg('${i.id}','reit')">⚠ Reiterar</button></div>`}).join('')}</div>`:''}
+  <div class="card"><h3>Incidencias de esta visita (${nuevas.length})</h3>${nuevas.map(incUI).join('')}<button onclick="addInc()">+ Nueva incidencia</button></div>
+  <div class="card"><h3>Observaciones</h3><textarea id="obs" style="min-height:220px" data-t="a" data-k="observaciones">${esc(a.observaciones)}</textarea><button class="sec" onclick="dictar('obs')">🎤 Dictar</button></div>
+  <div class="card"><h3>Órdenes y determinaciones</h3>${a.ordenes.map((t,i)=>`<textarea id="or${i}" oninput="A().ordenes[${i}]=this.value;save()">${esc(t)}</textarea><button class="sec" onclick="dictar('or${i}')">🎤</button><button class="red" onclick="delOrden(${i})">✕</button>`).join('')}<div><button onclick="addOrden()">+ Añadir orden</button></div></div>
+  <div class="card"><h3>Fotos y documentos (${a.fotos.length})</h3>
+  <label class="sec" style="display:inline-block;background:#00838f;color:#fff;padding:11px 14px;border-radius:8px">📷 Hacer foto<input type="file" accept="image/*" capture="environment" hidden onchange="addFotos(this)"></label>
+  <label style="display:inline-block;background:#e3e8ef;color:#00838f;padding:11px 14px;border-radius:8px">🖼 Galería<input type="file" accept="image/*" multiple hidden onchange="addFotos(this)"></label>
+  ${a.fotos.map((f,i)=>`<div class="ph"><img src="${f.data}"><div class="f"><input type="text" placeholder="Pie de foto" value="${esc(f.pie)}" oninput="A().fotos[${i}].pie=this.value;save()"><label class="chk" style="border:0"><input type="checkbox" ${f.doc?'checked':''} onchange="A().fotos[${i}].doc=this.checked;save()">Esquema/documento (va al final)</label>
+  <button onclick="editFoto(${i})">✏ Marcar</button>${f.orig?`<button class="sec" onclick="restFoto(${i})">↺ Original</button>`:''}<button class="sec" onclick="moveFoto(${i},-1)">↑</button><button class="sec" onclick="moveFoto(${i},1)">↓</button><button class="red" onclick="delFoto(${i})">✕</button></div></div>`).join('')}</div>
+  <button class="red" onclick="delActa()">Borrar acta</button>
+  <div class="bar"><button class="big" onclick="generar()">Generar Word</button></div>`}
+function vAjustes(){const s=S.studio,f=S.fmt;
+  return `<div class="card"><h3>Estudio</h3><label>Nombre (pie de página)</label><input type="text" data-t="s" data-k="nombre" value="${esc(s.nombre)}">
+  <label>Líneas de contacto (dirección, teléfono, email…; van en el pie)</label><textarea data-t="s" data-k="lineas">${esc(s.lineas)}</textarea>
+  <label>Firmante (cargo y nombre)</label><input type="text" data-t="s" data-k="firmante" value="${esc(s.firmante)}" placeholder="El Coordinador de Seguridad y Salud, Nombre Apellidos">
+  <label>Logo del estudio (cabecera, izquierda)</label>${s.logo?`<img src="${s.logo}" style="max-height:60px;display:block;margin:6px 0">`:''}<input type="file" accept="image/*" onchange="setLogo(this)"></div>
+  <div class="card"><h3>Formato del Word</h3>
+  <label>Tipo de letra</label><select data-t="f" data-k="font">${opts(FONTS,f.font)}</select>
+  <label>Tamaño del texto (pt)</label><select data-t="f" data-k="size">${opts([9,9.5,10,10.5,11,12],f.size)}</select>
+  <label>Fotos por fila</label><select data-t="f" data-k="porFila">${opts([1,2],f.porFila)}</select>
+  <label>Alto máximo de cada foto (cm)</label><input type="number" step="0.5" min="4" max="22" data-t="f" data-k="alto" value="${esc(f.alto)}">
+  <p class="mut">Con 9,5 cm caben dos fotos por página. Con más alto, las fotos son mayores pero van una por página. El color del sombreado se elige en cada obra.</p></div>
+  ${chkUI()}<div class="card"><h3>Carpeta de guardado</h3>${hasDir?`<p class="mut">${DIR?'Carpeta actual: <b>'+esc(DIR.name)+'</b>. Los Word se guardan aquí automáticamente.':'Sin carpeta elegida: los Word se comparten con el menú de Android.'}</p>
+  <button onclick="elegirCarpeta()">📁 ${DIR?'Cambiar carpeta':'Elegir o crear carpeta'}</button>${DIR?'<button class="sec" onclick="quitarCarpeta()">Quitar</button>':''}
+  <label class="chk" style="border:0"><input type="checkbox" data-t="f" data-k="subcarpeta" ${f.subcarpeta?'checked':''}>Crear una subcarpeta por obra (nombre del expediente)</label>`:'<p class="mut">Este navegador no permite elegir una carpeta. Los Word se comparten con el menú de Android.</p>'}</div>
+  <div class="card"><h3>Copia de seguridad</h3><p class="mut">${DIR?'Con carpeta elegida, la copia se guarda en ella. «seguridad-autocopia.json» se actualiza sola al generar cada Word y cada 10 min de uso. Última: '+esc(localStorage.getItem('ultimaCopia')||'ninguna'):'Elige una carpeta de guardado para activar la copia automática.'}</p><button onclick="exportar()">Exportar JSON</button><label style="display:inline-block;background:#e3e8ef;color:#00838f;padding:11px 14px;border-radius:8px">Importar<input type="file" accept=".json" hidden onchange="importar(this)"></label></div>
+  <div class="card"><button class="sec" onclick="go('acerca')">Acerca de · versión ${VERSION}</button></div>`}
+function nuevaObra(){const o={id:uid(),expediente:'',obra:'',situacion:'',licencia:'',lugar:'',contador:0,color:'#b2ebf2',logos:[],personas:[],promotor:'',contrata:'',proyecto:'',v:2,val:{},otrasVal:'',cinc:0};VAL.forEach(v=>o.val[v.k]={est:'',fecha:'',ref:''});S.obras.push(o);save();go('obra',o.id)}
+function delObra(){if(confirm('¿Borrar la obra, sus actas y sus incidencias?')){S.actas=S.actas.filter(a=>a.obraId!==view.id);S.incs=S.incs.filter(i=>i.obraId!==view.id);S.obras=S.obras.filter(o=>o.id!==view.id);save();go('home')}}
+function nuevaActa(oid){const o=S.obras.find(x=>x.id===oid);const prev=S.actas.filter(a=>a.obraId===oid).sort((a,b)=>b.numero-a.numero)[0];
+  const n=(+o.contador||0)+1;o.contador=n;
+  const a={id:uid(),obraId:oid,numero:n,fecha:new Date().toISOString().slice(0,10),asistentes:prev?[...prev.asistentes]:[],items:S.chk.map(c=>({id:c.id,t:c.t})),check:{},seg:{},observaciones:'',ordenes:[],fotos:[]};
+  S.actas.push(a);save();go('acta',a.id)}
+function quitarInc(i){const old=i.reitera&&S.incs.find(x=>x.id===i.reitera);
+  if(old&&old.rei===i.id){old.estado='abierta';delete old.rei;old.cierre='';old.cierreActa='';const aa=S.actas.find(x=>x.id===i.actaId);if(aa&&aa.seg)delete aa.seg[old.id]}
+  S.incs=S.incs.filter(x=>x!==i)}
+function delActa(){if(!confirm('¿Borrar esta acta y las incidencias creadas en ella?'))return;const a=A();
+  S.incs.filter(i=>i.actaId===a.id).forEach(quitarInc);
+  Object.entries(a.seg||{}).forEach(([id,v])=>{const i=S.incs.find(x=>x.id===id);if(i&&v==='corr'){i.estado='abierta';i.cierre='';i.cierreActa=''}});
+  S.actas=S.actas.filter(x=>x.id!==a.id);save();go('home')}
+function nuevaInc(a,p){const o=obraOf(a);o.cinc=(+o.cinc||0)+1;
+  const n={id:uid(),obraId:o.id,actaId:a.id,actaNum:a.numero,num:o.cinc,fecha:a.fecha,hora:new Date().toTimeString().slice(0,5),grav:'obs',zona:'',texto:'',reitera:'',estado:'abierta',cierre:'',cierreActa:'',remitida:false,libro:false,fotos:[],...p};
+  S.incs.push(n);return n}
+function addInc(){nuevaInc(A(),{});save();render()}
+function setGrav(id,v){INC(id).grav=v;save();render()}
+function refInc(id){const i=INC(id),e=document.getElementById('lb'+id),l=document.getElementById('dl'+id);if(e)e.textContent=libroTxt(i);if(l&&insp(i))l.textContent='⏰ '+limTxt(i)}
+async function addFotosInc(inp,id){try{for(const f of inp.files){const r=await reduce(f,1600,'image/jpeg');INC(id).fotos.push({...r,pie:''})}}catch(e){alert('Error con la foto: '+e.message)}inp.value='';save();render()}
+function delFotoInc(id,k){INC(id).fotos.splice(k,1);save();render()}
+function delInc(id){if(!confirm('¿Borrar esta incidencia?'))return;const i=INC(id),a=A();quitarInc(i);if(a)delete a.seg[id];save();render()}
+function cycChk(id){const a=A(),o=['','ok','no','na'];a.check[id]=o[(o.indexOf(a.check[id]||'')+1)%4];save();render()}
+function setSeg(id,v){const a=A(),i=INC(id),cur=a.seg[id];
+  if(cur==='reit'){alert('Esta incidencia ya se reiteró. Para deshacerlo, borra la incidencia de reiteración creada en esta acta.');return}
+  if(v==='reit'){reiterar(i);return}
+  if(cur==='corr'){i.estado='abierta';i.cierre='';i.cierreActa=''}
+  if(cur===v)delete a.seg[id];else{a.seg[id]=v;if(v==='corr'){i.estado='cerrada';i.cierre=a.fecha;i.cierreActa=a.numero}}
+  save();render()}
+function reiterar(i){const a=A();if(!confirm('Se cerrará la incidencia nº '+i.num+' como reiterada y se creará una nueva de tipo Reiteración (copia a la Inspección de Trabajo en 24 h). ¿Continuar?'))return;
+  const n=nuevaInc(a,{grav:'reit',zona:i.zona,texto:i.texto,reitera:i.id});
+  i.estado='cerrada';i.rei=n.id;i.cierre=a.fecha;i.cierreActa=a.numero;a.seg[i.id]='reit';save();render()}
+function incUI(i){const g=gv(i.grav),r=insp(i),late=r&&!i.remitida&&limite(i)<new Date();const bt='display:inline-block;background:#e3e8ef;color:#00838f;padding:11px 14px;border-radius:8px;margin:4px 4px 4px 0';
+  return `<div style="border:1px solid #ccc;border-left:8px solid ${g.c};border-radius:8px;padding:8px;margin:10px 0">
+  <div class="row"><b>Incidencia nº ${i.num}</b><select onchange="setGrav('${i.id}',this.value)">${GRAV.map(x=>`<option value="${x.k}" ${x.k===i.grav?'selected':''}>${x.t}</option>`).join('')}</select></div>
+  <div class="row"><div><label>Hora</label><input type="time" value="${esc(i.hora)}" oninput="INC('${i.id}').hora=this.value;save();refInc('${i.id}')"></div><div><label>Zona o empresa</label><input type="text" value="${esc(i.zona)}" oninput="INC('${i.id}').zona=this.value;save();refInc('${i.id}')"></div></div>
+  <label>Descripción</label><textarea id="it${i.id}" oninput="INC('${i.id}').texto=this.value;save();refInc('${i.id}')">${esc(i.texto)}</textarea><button class="sec" onclick="dictar('it${i.id}')">🎤 Dictar</button>
+  ${r?`<div id="dl${i.id}" style="margin:6px 0;font-weight:bold;color:${late?'#b3261e':'#9a5b00'}">⏰ ${limTxt(i)}</div><label class="chk" style="border:0"><input type="checkbox" ${i.remitida?'checked':''} onchange="INC('${i.id}').remitida=this.checked;save();render()">Copia remitida a la Inspección de Trabajo</label>`:''}
+  <label>Texto para el libro de incidencias</label><div id="lb${i.id}" class="mut" style="background:#f2f4f7;padding:8px;border-radius:8px;white-space:pre-wrap">${esc(libroTxt(i))}</div>
+  <label class="chk" style="border:0"><input type="checkbox" ${i.libro?'checked':''} onchange="INC('${i.id}').libro=this.checked;save()">Transcrita al libro</label>
+  <div>${(i.fotos||[]).map((f,k)=>`<span class="th"><img src="${f.data}"><button class="red" onclick="delFotoInc('${i.id}',${k})">✕</button></span>`).join('')}</div>
+  <label style="${bt}">📷 Foto<input type="file" accept="image/*" capture="environment" hidden onchange="addFotosInc(this,'${i.id}')"></label><label style="${bt}">🖼 Galería<input type="file" accept="image/*" multiple hidden onchange="addFotosInc(this,'${i.id}')"></label><button class="red" onclick="delInc('${i.id}')">Borrar incidencia</button></div>`}
+function valUI(o){return `<div class="card"><h3>Validaciones del coordinador</h3>${VAL.map(v=>{const x=o.val[v.k];return `<div style="margin:10px 0;padding-top:8px;border-top:1px solid #ddd"><b>${v.t}</b><div class="row" style="margin-top:4px"><select onchange="O().val.${v.k}.est=this.value;save()">${opts(['',...v.e],x.est)}</select><input type="date" value="${esc(x.fecha)}" onchange="O().val.${v.k}.fecha=this.value;save()"></div><input type="text" placeholder="Referencia (nº de acta, expediente, nº de libro…)" value="${esc(x.ref)}" oninput="O().val.${v.k}.ref=this.value;save()" style="margin-top:6px"></div>`}).join('')}<label>Otras validaciones</label><textarea data-t="o" data-k="otrasVal" style="min-height:70px">${esc(o.otrasVal)}</textarea></div>`}
+function chkUI(){return `<div class="card"><h3>Check list de visita</h3><p class="mut">Plantilla de puntos de control. Cada acta nueva usa una copia de esta lista; los cambios no afectan a las actas ya creadas.</p>${S.chk.map((c,i)=>`<div class="row" style="margin:4px 0"><input type="text" value="${esc(c.t)}" oninput="S.chk[${i}].t=this.value;save()"><button class="red" onclick="delChk(${i})">✕</button></div>`).join('')}<div class="row"><input type="text" id="nchk" placeholder="Nuevo punto de control"><button onclick="addChk()">Añadir</button></div></div>`}
+function addChk(){const t=$('#nchk').value.trim();if(!t)return;S.chk.push({id:uid(),t});save();render()}
+function delChk(i){S.chk.splice(i,1);save();render()}
+function vAcerca(){return `<div class="card" style="text-align:center"><img src="icon-192.png" style="width:96px;border-radius:18px"><h3>SEGURIDAD</h3><div class="mut">Versión ${VERSION} · ${FECHA_V}</div></div>
+  <div class="card"><h3>Información</h3><p>Aplicación web para redactar actas de visita de coordinación de seguridad y salud desde el móvil: situación documental, check list de la visita, incidencias con gravedad y seguimiento, observaciones, órdenes y fotos. Genera un documento Word con formato homogéneo.</p>
+  <p class="mut">Los datos se guardan únicamente en este dispositivo (navegador). No se envían a ningún servidor. Haz copias con Exportar JSON en Ajustes.</p></div>
+  <div class="card"><h3>Autor</h3><p>${esc(AUTOR)}</p><h3>Licencia</h3><p>© 2026 Javier Peña Alcalde. Licencia MIT: puedes usar, copiar, modificar y compartir esta aplicación, incluso con compañeros, conservando el aviso de copyright y de licencia. Se ofrece «tal cual», sin garantía.</p>
+  <h3>Componentes de terceros</h3><p class="mut">docx (MIT) para generar el archivo Word. El anagrama del CSCAE del icono y los logos que añada cada usuario son propiedad de sus titulares y no quedan cubiertos por esta licencia.</p>
+  <h3>Sitio</h3><p class="mut">https://chocarat.github.io/SEGURIDAD/</p></div>
+  <button class="sec" onclick="go('ajustes')">Volver</button>`}
+function curObra(){return view.name==='obra'?O():obraOf(A())}
+function addPersona(){const n=$('#nn').value.trim();if(!n)return;const o=curObra(),p={id:uid(),grupo:$('#ng').value,cargo:$('#nc').value.trim(),nombre:n};o.personas.push(p);if(view.name==='acta')A().asistentes.push(p.id);save();render()}
+function delPersona(id){const o=O();o.personas=o.personas.filter(p=>p.id!==id);save();render()}
+function toggleAs(id,on){const a=A();a.asistentes=a.asistentes.filter(x=>x!==id);if(on)a.asistentes.push(id);save()}
+function addOrden(){A().ordenes.push('');save();render()}
+function delOrden(i){A().ordenes.splice(i,1);save();render()}
+function delFoto(i){A().fotos.splice(i,1);save();render()}
+function moveFoto(i,d){const f=A().fotos,j=i+d;if(j<0||j>=f.length)return;[f[i],f[j]]=[f[j],f[i]];save();render()}
+
+function editFoto(i){
+  const f=A().fotos[i];const img=new Image();
+  img.onload=()=>{
+    const ov=document.createElement('div');ov.className='ann';
+    const cols=['#e60000','#ffd400','#1e63ff','#00a651','#000000','#ffffff'];
+    ov.innerHTML=`<div class="tb"><button data-t="free" class="sec on">✏ Mano</button><button data-t="arrow" class="sec">➚ Flecha</button><button data-t="circle" class="sec">◯ Círculo</button><button data-t="rect" class="sec">▭ Recuadro</button>
+    ${cols.map((c,k)=>`<button class="sw" data-c="${c}" style="background:${c}"></button>`).join('')}
+    <select id="anw" style="width:auto;padding:8px"><option value="3">Fino</option><option value="5" selected>Medio</option><option value="9">Grueso</option></select>
+    <button class="sec" id="anu">↶ Deshacer</button><button id="ans">✔ Guardar</button><button class="red" id="anc">✕</button></div><div class="cv"><canvas></canvas></div>`;
+    document.body.appendChild(ov);
+    const cv=ov.querySelector('canvas'),ctx=cv.getContext('2d');cv.width=img.naturalWidth;cv.height=img.naturalHeight;ctx.drawImage(img,0,0);
+    let tool='free',col='#e60000',hist=[],base=null,p0=null,dirty=false;
+    const lw=()=>(+ov.querySelector('#anw').value)*cv.width/800;
+    const pos=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
+    ov.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;ov.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b))});
+    ov.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=b.dataset.c;ov.querySelectorAll('[data-c]').forEach(x=>x.style.outline=x===b?'3px solid #0af':'')});
+    const shape=(a,b)=>{ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=lw();ctx.lineCap='round';ctx.lineJoin='round';
+      if(tool==='arrow'){const ang=Math.atan2(b.y-a.y,b.x-a.x),h=lw()*4.5+8;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(b.x,b.y);ctx.lineTo(b.x-h*Math.cos(ang-.45),b.y-h*Math.sin(ang-.45));ctx.lineTo(b.x-h*Math.cos(ang+.45),b.y-h*Math.sin(ang+.45));ctx.closePath();ctx.fill()}
+      else if(tool==='circle'){ctx.beginPath();ctx.ellipse((a.x+b.x)/2,(a.y+b.y)/2,Math.abs(b.x-a.x)/2||1,Math.abs(b.y-a.y)/2||1,0,0,7);ctx.stroke()}
+      else if(tool==='rect'){ctx.strokeRect(a.x,a.y,b.x-a.x,b.y-a.y)}};
+    cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);p0=pos(e);
+      base=ctx.getImageData(0,0,cv.width,cv.height);hist.push(base);if(hist.length>12)hist.shift();
+      if(tool==='free'){ctx.strokeStyle=col;ctx.lineWidth=lw();ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(p0.x,p0.y);ctx.lineTo(p0.x+.01,p0.y);ctx.stroke()}};
+    cv.onpointermove=e=>{if(!p0)return;e.preventDefault();const p=pos(e);
+      if(tool==='free'){ctx.lineTo(p.x,p.y);ctx.stroke()}else{ctx.putImageData(base,0,0);shape(p0,p)}dirty=true};
+    cv.onpointerup=cv.onpointercancel=()=>{p0=null};
+    ov.querySelector('#anu').onclick=()=>{const h=hist.pop();if(h)ctx.putImageData(h,0,0)};
+    ov.querySelector('#anc').onclick=()=>{if(!dirty||confirm('¿Descartar las marcas?'))ov.remove()};
+    ov.querySelector('#ans').onclick=()=>{if(dirty){f.orig=f.orig||f.data;f.data=cv.toDataURL('image/jpeg',.88);save()}ov.remove();render()};
+    ov.querySelector('[data-c]').click();
+  };
+  img.src=f.data;
+}
+function restFoto(i){const f=A().fotos[i];if(f.orig&&confirm('¿Volver a la foto original sin marcas?')){f.data=f.orig;delete f.orig;save();render()}}
+function exportarObra(){const o=O();dl(new Blob([JSON.stringify({tipo:'obra',version:1,obra:o})],{type:'application/json'}),'obra-'+(o.expediente||'sin-expediente').replace(/[^\w.-]+/g,'_')+'.json')}
+async function importarObra(inp){let n=0,u=0;try{for(const f of inp.files){const d=JSON.parse(await f.text());const lista=d.tipo==='obra'?[d.obra]:(d.tipo==='obras'?d.obras:null);
+  if(!lista){alert('«'+f.name+'» no es un archivo de obra. Para copias de seguridad usa Ajustes › Importar.');continue}
+  for(const ob of lista){const ex=S.obras.find(x=>x.id===ob.id);
+    if(ex){if(!confirm('La obra «'+(ex.expediente||ex.obra)+'» ya existe. ¿Actualizar sus datos con los del archivo? (Las actas no se tocan)'))continue;
+      const c=Math.max(+ex.contador||0,+ob.contador||0);Object.assign(ex,ob,{contador:c});u++}
+    else{S.obras.push(ob);n++}}}}
+  catch(e){alert('Archivo no válido: '+e.message)}
+  inp.value='';norm();save();render();if(n||u)alert('Obras añadidas: '+n+' · actualizadas: '+u)}
+async function reduce(file,max,type){const b=await createImageBitmap(file);const k=Math.min(1,max/Math.max(b.width,b.height));const w=Math.round(b.width*k),h=Math.round(b.height*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(b,0,0,w,h);return{data:c.toDataURL(type,.85),w,h}}
+async function addFotos(inp){try{for(const f of inp.files){const r=await reduce(f,1600,'image/jpeg');A().fotos.push({...r,pie:'',doc:false})}}catch(e){alert('Error con la foto: '+e.message)}inp.value='';save();render()}
+async function setLogo(inp){const f=inp.files[0];if(!f)return;const r=await reduce(f,500,'image/png');S.studio.logo=r.data;S.studio.lw=r.w;S.studio.lh=r.h;save();render()}
+async function addLogosObra(inp){try{for(const f of inp.files){const r=await reduce(f,500,'image/png');O().logos.push(r)}}catch(e){alert('Error con el logo: '+e.message)}inp.value='';save();render()}
+function delLogoObra(i){O().logos.splice(i,1);save();render()}
+function dictar(id){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){alert('Usa el micrófono del teclado del móvil.');return}
+  const r=new R();r.lang='es-ES';r.onresult=e=>{const t=e.results[0][0].transcript,el=document.getElementById(id);el.value+=(el.value?' ':'')+t;el.dispatchEvent(new Event('input'))};r.start()}
+async function elegirCarpeta(){
+  if(!hasDir){alert('Este navegador no permite elegir una carpeta. Los Word se compartirán con el menú Compartir.');return}
+  try{const h=await window.showDirectoryPicker({mode:'readwrite',id:'seguridad',startIn:'documents'});DIR=h;await kvSet('dir',h);render()}
+  catch(e){if(e.name!=='AbortError')alert('No se pudo elegir la carpeta: '+(e.message||e))}}
+async function quitarCarpeta(){if(confirm('¿Dejar de guardar en carpeta? Se volverá al menú Compartir.')){DIR=null;await kvSet('dir',null);render()}}
+async function permisoDir(){if(!DIR)return false;try{const o={mode:'readwrite'};if(await DIR.queryPermission(o)==='granted')return true;return (await DIR.requestPermission(o))==='granted'}catch(e){return false}}
+async function guardarEnCarpeta(blob,name,obra){
+  let d=DIR;const sub=S.fmt.subcarpeta&&(obra.expediente||'').trim();
+  if(sub)d=await DIR.getDirectoryHandle(obra.expediente.trim().replace(/[\\/:*?"<>|]+/g,'_'),{create:true});
+  const fh=await d.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close();
+  return DIR.name+(sub?'/'+d.name:'')+'/'+name}
+function dl(blob,name){const u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}
+async function copiaEnCarpeta(nombre){
+  if(!DIR)return null;
+  const fh=await DIR.getFileHandle(nombre,{create:true});const w=await fh.createWritable();
+  await w.write(new Blob([JSON.stringify(S)],{type:'application/json'}));await w.close();
+  localStorage.setItem('ultimaCopia',new Date().toLocaleString('es-ES'));return DIR.name+'/'+nombre}
+async function autoCopia(forzar){
+  if(!DIR)return;
+  const ult=+localStorage.getItem('ultimaCopiaMs')||0;
+  if(!forzar&&Date.now()-ult<600000)return;
+  try{if(await DIR.queryPermission({mode:'readwrite'})!=='granted')return;
+    await copiaEnCarpeta('seguridad-autocopia.json');localStorage.setItem('ultimaCopiaMs',Date.now())}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)autoCopia()});
+async function exportar(){
+  const n='seguridad-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  if(DIR&&await permisoDir()){try{const r=await copiaEnCarpeta(n);alert('✔ Copia guardada en: '+r);return}catch(e){alert('No se pudo guardar en la carpeta ('+(e.message||e)+'). Se descargará.')}}
+  dl(new Blob([JSON.stringify(S)],{type:'application/json'}),n)}
+async function importar(inp){const f=inp.files[0];if(f){const t=await f.text();if(/^\s*\{\s*"tipo"\s*:\s*"obras?"/.test(t)){alert('Este archivo es de una obra. Impórtalo desde Inicio › Importar obra.');inp.value='';return}}if(f&&confirm('Esto reemplaza los datos actuales. ¿Continuar?')){S=JSON.parse(await f.text());norm();await kvSet('state',S);go('home')}}
+const b64=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
+const fmtL=f=>f?new Date(f+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
+const capitalizar=t=>t?String(t).replace(/(^\s*|[.!?]\s+|\n\s*)([a-záéíóúüñ])/g,(m,p,c)=>p+c.toUpperCase()):t;
+const fmtC=f=>f?f.split('-').reverse().join('/'):'';
+function loadScript(u){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar '+u));document.head.appendChild(s)})}
+async function loadDocx(){for(const u of ['https://unpkg.com/docx@9/dist/index.iife.js','https://cdn.jsdelivr.net/npm/docx@9/dist/index.iife.js']){try{await loadScript(u);if(typeof docx!=='undefined')return}catch(_){}}throw new Error('No se pudo cargar la librería docx (¿sin conexión?)')}
+async function generar(){const b=document.querySelector('.bar button');const t=b.textContent;b.textContent='Generando…';
+  window.__dirOk=DIR?await permisoDir():false;
+  try{if(typeof docx==='undefined')await loadDocx();await generar0()}catch(e){alert('Error al generar: '+(e&&e.message||e)+'\n'+((e&&e.stack)||'').slice(0,300))}
+  b.textContent=t}
+async function generar0(){
+  const a=A(),o=obraOf(a),st=S.studio,F=S.fmt,d=docx,W=9072,font=F.font,sz=Math.round(F.size*2);
+  const AL=d.AlignmentType;
+  const fill=(o.color||'#d9d9d9').replace('#','').toUpperCase();
+  const lum=parseInt(fill.slice(0,2),16)*.299+parseInt(fill.slice(2,4),16)*.587+parseInt(fill.slice(4,6),16)*.114;
+  const fc=lum<140?'FFFFFF':'000000';
+  const bd={style:d.BorderStyle.SINGLE,size:4,color:'8C8C8C'},borders={top:bd,bottom:bd,left:bd,right:bd,insideHorizontal:bd,insideVertical:bd};
+  const nb={style:d.BorderStyle.NONE,size:0,color:'FFFFFF'},noB={top:nb,bottom:nb,left:nb,right:nb,insideHorizontal:nb,insideVertical:nb};
+  const tx=(t,x={})=>new d.TextRun({text:t,bold:x.b,size:x.s||sz,color:x.c,font});
+  const pp=(t,x={})=>String(t||'').split('\n').map(l=>new d.Paragraph({spacing:{after:x.after==null?60:x.after},alignment:x.al,children:[tx(l,x)]}));
+  const cell=(kids,w,x={})=>new d.TableCell({width:{size:w,type:d.WidthType.DXA},columnSpan:x.span,shading:x.fill?{type:d.ShadingType.CLEAR,fill:x.fill,color:'auto'}:undefined,margins:{top:60,bottom:60,left:110,right:110},verticalAlign:x.va,children:kids});
+  const row=cs=>new d.TableRow({cantSplit:true,children:cs});
+  const table=(rows,cols,b)=>new d.Table({width:{size:W,type:d.WidthType.DXA},columnWidths:cols,borders:b||borders,rows});
+  const title=(t,brk)=>new d.Paragraph({pageBreakBefore:!!brk,keepNext:true,spacing:{before:240,after:100},shading:{type:d.ShadingType.CLEAR,fill,color:'auto'},children:[tx(' '+t,{b:true,s:sz+2,c:fc})]});
+  const kids=[];
+  const c1=1950,c2=2586;
+  const vc=d.VerticalAlign.CENTER;
+  const rf=row([cell(pp('FECHA',{b:true,c:fc,after:0}),c1,{fill,va:vc}),cell(pp(fmtC(a.fecha),{after:0}),c2,{va:vc}),cell(pp('ACTA Nº',{b:true,c:fc,after:0}),c1,{fill,va:vc}),cell(pp(String(a.numero),{b:true,al:AL.RIGHT,s:sz+12,after:0}),c2,{va:vc})]);
+  const info=[['EXPEDIENTE',o.expediente],['OBRA',o.obra],['SITUACIÓN',o.situacion],['LICENCIA',o.licencia]];
+  kids.push(table([rf,...info.map(([k,v])=>row([cell(pp(k,{b:true,c:fc}),c1,{fill}),cell(pp(v),W-c1,{span:3})]))],[c1,c2,c1,c2]));
+  {const vr=VAL.filter(v=>{const x=(o.val||{})[v.k]||{};return x.est||x.fecha||x.ref}),ov=String(o.otrasVal||'').trim();
+  if(vr.length||ov){kids.push(title('SITUACIÓN DOCUMENTAL'));
+    if(vr.length)kids.push(table([row([cell(pp('Documento o trámite',{b:true,c:fc}),3500,{fill}),cell(pp('Estado',{b:true,c:fc}),2300,{fill}),cell(pp('Fecha',{b:true,c:fc}),1300,{fill}),cell(pp('Referencia',{b:true,c:fc}),1972,{fill})]),...vr.map(v=>{const x=o.val[v.k];return row([cell(pp(v.t),3500),cell(pp(x.est||''),2300),cell(pp(fmtC(x.fecha)),1300),cell(pp(x.ref||''),1972)])})],[3500,2300,1300,1972]));
+    if(ov){kids.push(new d.Paragraph({spacing:{before:80},children:[]}));kids.push(...pp('Otras validaciones: '+ov,{al:AL.JUSTIFIED}))}}}
+  kids.push(title('ASISTENTES'));
+  const tint=fill.match(/../g).map(h=>Math.round(parseInt(h,16)*.35+255*.65).toString(16).padStart(2,'0')).join('').toUpperCase();
+  const hdr=row([cell(pp('Cargo / función',{b:true,c:fc}),2900,{fill}),cell(pp('Nombre',{b:true,c:fc}),4972,{fill}),cell(pp('Asiste',{b:true,c:fc,al:AL.CENTER}),1200,{fill})]);
+  const arows=[];
+  GRUPOS.forEach(g=>{const ps=ordenar(g,o.personas.filter(p=>p.grupo===g.k));const e=g.noEnt?'':String(o[g.k]||'').trim();if(!ps.length&&!e)return;
+    arows.push(row([cell([new d.Paragraph({spacing:{after:0},children:[tx(g.t+(e?': ':''),{b:true}),tx(e)]})],7872,{fill:tint,span:2}),cell(pp('',{after:0}),1200,{fill:tint})]));
+    ps.forEach(p=>arows.push(row([cell(pp(p.cargo||''),2900),cell(pp(p.nombre),4972),cell(pp(a.asistentes.includes(p.id)?'X':'',{b:true,al:AL.CENTER}),1200)])))});
+  kids.push(table([hdr,...arows],[2900,4972,1200]));
+  kids.push(title('CHECK LIST DE LA VISITA'));
+  {const CW={ok:'Conforme',no:'No conforme',na:'No aplica','':'—'};
+  kids.push(table([row([cell(pp('Punto de control',{b:true,c:fc}),6572,{fill}),cell(pp('Resultado',{b:true,c:fc,al:AL.CENTER}),2500,{fill})]),...a.items.map(c=>{const k=a.check[c.id]||'';return row([cell(pp(c.t),6572),cell(pp(CW[k],{b:k==='no',al:AL.CENTER}),2500)])})],[6572,2500]))}
+  const prevI=S.incs.filter(i=>i.obraId===o.id&&i.actaId!==a.id&&i.actaNum<a.numero&&(i.estado==='abierta'||a.seg[i.id])).sort((x,y)=>x.num-y.num);
+  if(prevI.length){kids.push(title('SEGUIMIENTO DE INCIDENCIAS ANTERIORES'));
+    const RS={corr:'Corregida',pers:'Persiste',reit:'Reiterada'};
+    kids.push(table([row([cell(pp('Nº',{b:true,c:fc}),700,{fill}),cell(pp('Gravedad',{b:true,c:fc}),1500,{fill}),cell(pp('Descripción',{b:true,c:fc}),4372,{fill}),cell(pp('En esta visita',{b:true,c:fc}),2500,{fill})]),...prevI.map(i=>{const k=a.seg[i.id]||'';const nn=k==='reit'&&i.rei?S.incs.find(x=>x.id===i.rei):null;
+      return row([cell(pp(String(i.num)),700),cell(pp(gv(i.grav).t),1500),cell(pp((i.zona?i.zona+'. ':'')+capitalizar(i.texto||'')+' (Acta nº '+i.actaNum+')'),4372),cell(pp((RS[k]||'Sin revisar')+(nn?' (nueva incidencia nº '+nn.num+')':''),{b:k==='pers'}),2500)])})],[700,1500,4372,2500]))}
+  const nuevI=S.incs.filter(i=>i.actaId===a.id).sort((x,y)=>x.num-y.num);
+  kids.push(title('INCIDENCIAS DE ESTA VISITA'));
+  if(!nuevI.length)kids.push(...pp('Sin incidencias nuevas en esta visita.'));
+  nuevI.forEach(i=>{const rf=i.reitera?S.incs.find(x=>x.id===i.reitera):null;
+    const fl=[rf?'Reitera la incidencia nº '+rf.num+'.':(i.reitera?'Reitera una anotación anterior.':'Nueva observación.')];
+    if(insp(i))fl.push('Debe remitirse copia a la Inspección de Trabajo y Seguridad Social antes del '+fmtLim(i)+'.');
+    kids.push(table([row([cell(pp('Incidencia nº '+i.num+' · '+gv(i.grav).t.toUpperCase()+' · '+fmtC(i.fecha)+(i.hora?' '+i.hora:'')+(i.zona?' · '+i.zona:''),{b:true,c:fc,after:0}),W,{fill})]),row([cell(pp(capitalizar(i.texto||''),{al:AL.JUSTIFIED}),W)]),row([cell(pp(fl.join(' '),{s:sz-2,after:0}),W,{fill:tint})])],[W]));
+    kids.push(new d.Paragraph({spacing:{after:80},children:[]}))});
+  kids.push(title('OBSERVACIONES'));kids.push(...pp(capitalizar(a.observaciones||''),{after:100,al:AL.JUSTIFIED}));
+  kids.push(title('ÓRDENES Y DETERMINACIONES'));
+  const ords=a.ordenes.filter(x=>x.trim());
+  if(ords.length)ords.forEach((t,i)=>kids.push(...pp(`${i+1}. ${capitalizar(t)}`,{after:100,al:AL.JUSTIFIED})));else kids.push(...pp('Sin órdenes en esta visita.'));
+  kids.push(new d.Paragraph({keepNext:true,spacing:{before:360,after:60},children:[tx(`En ${(o.lugar||'').trim()||'__________'}, a ${fmtL(a.fecha)}`)]}));
+  kids.push(new d.Paragraph({spacing:{before:1400},children:[tx('Fdo: '+(st.firmante||''),{b:true})]}));
+  const n=+F.porFila===2?2:1,colW=Math.floor(W/n),maxW=Math.floor(colW/15)-16,maxH=Math.round((+F.alto||9.5)*37.8);
+  const gal=(list,ttl,doc)=>{
+    if(!list.length)return;kids.push(title(ttl,true));const rows=[];
+    for(let i=0;i<list.length;i+=n){rows.push(row(Array.from({length:n},(_,j)=>{const f=list[i+j];if(!f)return cell([new d.Paragraph('')],colW);
+      let w=maxW,h=w*f.h/f.w;if(h>maxH){h=maxH;w=h*f.w/f.h}
+      return cell([new d.Paragraph({alignment:AL.CENTER,spacing:{after:40},children:[new d.ImageRun({data:b64(f.data),type:'jpg',transformation:{width:Math.round(w),height:Math.round(h)}})]}),...pp((doc?'Doc. ':'Foto ')+(i+j+1)+(f.pie?'. '+f.pie:''),{s:sz-2,al:AL.CENTER})],colW)})))}
+    kids.push(table(rows,Array(n).fill(colW)))};
+  gal(a.fotos.filter(f=>!f.doc),'FOTOS DE LA VISITA',false);gal(a.fotos.filter(f=>f.doc),'ESQUEMAS Y DOCUMENTOS',true);
+  gal(nuevI.flatMap(i=>(i.fotos||[]).map(f=>({...f,pie:'Incidencia nº '+i.num+(f.pie?'. '+f.pie:'')}))),'FOTOS DE LAS INCIDENCIAS',false);
+  const lh=55,img=(u,w,h)=>new d.ImageRun({data:b64(u),type:'png',transformation:{width:Math.round(lh*w/h),height:lh}});
+  const leftLogo=()=>{const p=[];if(st.logo)p.push(new d.Paragraph({spacing:{after:0},indent:{left:-110},children:[img(st.logo,st.lw,st.lh)]}));if(!p.length)p.push(new d.Paragraph(''));return p};
+  const rightLogos=()=>{const rr=[];(o.logos||[]).forEach((l,i)=>{if(i)rr.push(new d.TextRun({text:'     '}));rr.push(img(l.data,l.w,l.h))});return [new d.Paragraph({alignment:AL.RIGHT,indent:{right:-110},spacing:{after:0},children:rr})]};
+  const sp=new d.Paragraph({spacing:{after:0},children:[]});
+  const hOther=()=>new d.Header({children:[table([row([cell(leftLogo(),Math.floor(W/2)),cell(rightLogos(),Math.floor(W/2))])],[Math.floor(W/2),Math.floor(W/2)],noB),sp]});
+  const t1=2200,t3=2200,t2=W-t1-t3;
+  const hFirst=()=>new d.Header({children:[table([row([cell(leftLogo(),t1,{va:d.VerticalAlign.CENTER}),cell([new d.Paragraph({alignment:AL.CENTER,spacing:{after:0},children:[tx(TITULO,{b:true,s:sz+6})]})],t2,{va:d.VerticalAlign.CENTER}),cell(rightLogos(),t3,{va:d.VerticalAlign.CENTER})])],[t1,t2,t3],noB),sp]});
+  const contacto=[st.nombre,...String(st.lineas||'').split('\n')].map(s=>String(s||'').trim()).filter(Boolean).join(' · ');
+  const foot=()=>new d.Footer({children:[new d.Paragraph({alignment:AL.CENTER,spacing:{after:0},children:[new d.TextRun({text:contacto,size:sz-4,font,color:'666666'})]}),
+    new d.Paragraph({alignment:AL.CENTER,children:[new d.TextRun({size:sz-4,font,color:'666666',children:[`Acta CSS nº ${a.numero} · ${o.expediente} · Página `,d.PageNumber.CURRENT,' de ',d.PageNumber.TOTAL_PAGES]})]})]});
+  const doc=new d.Document({styles:{default:{document:{run:{font,size:sz}}}},sections:[{properties:{titlePage:true,page:{size:{width:11906,height:16838},margin:{top:1134,bottom:1134,left:1417,right:1417,header:400,footer:400}}},headers:{default:hOther(),first:hFirst()},footers:{default:foot(),first:foot()},children:kids}]});
+  const blob=await d.Packer.toBlob(doc);
+  const name=`ActaCSS-${String(a.numero).padStart(3,'0')}_${(o.expediente||'obra').replace(/[^\w.-]+/g,'_')}.docx`;
+  const file=new File([blob],name,{type:blob.type});
+  if(DIR&&window.__dirOk){try{const ruta=await guardarEnCarpeta(blob,name,o);await autoCopia(true);alert('✔ Guardado en: '+ruta);return}catch(e){alert('No se pudo guardar en la carpeta ('+(e.message||e)+'). Se usará Compartir.')}}
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:`Acta nº ${a.numero} · ${o.expediente||''}`,text:`Acta nº ${a.numero} · ${o.expediente||''} · ${o.obra||''}`});return}catch(e){if(e.name==='AbortError')return}}
+  dl(blob,name)}
+window.addEventListener('unhandledrejection',e=>alert('Error: '+(e.reason&&e.reason.message||e.reason)));
+(async()=>{try{DIR=await kvGet('dir')||null}catch(_){DIR=null}S=await kvGet('state')||{studio:{nombre:'',lineas:'',firmante:'',logo:null},obras:[],actas:[]};norm();render();
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')})();
+</script></body></html>
