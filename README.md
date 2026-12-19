@@ -2,7 +2,7 @@
 
 Aplicación web (PWA) para redactar **actas de visita de coordinación de seguridad y salud** en obra y generar el documento Word.
 
-**Versión 1.2** · 19/12/2026 · Autor: Javier Peña Alcalde
+**Versión 1.3** · 19/12/2026 · Autor: Javier Peña Alcalde
 
 ## Qué hace
 
@@ -12,6 +12,7 @@ Aplicación web (PWA) para redactar **actas de visita de coordinación de seguri
 - Notificación de cada anotación al contratista afectado y a los representantes de sus trabajadores; registro de paralizaciones (alcance, comunicaciones y reanudación).
 - Texto de cada incidencia preparado para transcribirlo al libro de incidencias.
 - **Reuniones de coordinación** (inicial y periódica) con contador propio (R1, R2…), tabla de asistentes con firma, orden del día editable y acuerdos.
+- **Vista previa** del documento antes de generar el Word.
 - Observaciones, órdenes y fotos con marcas, como en ACTAS.
 - Copia de seguridad automática en carpeta y exportación/importación en JSON.
 
@@ -26,7 +27,7 @@ Aplicación web (PWA) para redactar **actas de visita de coordinación de seguri
 
 ## Datos y privacidad
 
-Los datos se guardan en el propio dispositivo (IndexedDB). La librería `docx` (MIT) se carga desde internet solo al generar el Word.
+Los datos se guardan en el propio dispositivo (IndexedDB). Las librerías `docx` y `docx-preview` (MIT) se cargan desde internet solo al generar el Word o la vista previa.
 
 ## Licencia
 
