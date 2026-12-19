@@ -1,5 +1,7 @@
 # SEGURIDAD
 
+> **Aviso.** Esta aplicación se ha creado para uso personal de su autor y se publica tal cual, sin garantía de ningún tipo. Quien la utilice lo hace bajo su exclusiva responsabilidad. El autor no responde de los daños, pérdidas de datos o perjuicios derivados de su uso, ni de la exactitud de los documentos que genera, que debe revisar y firmar el técnico competente. No sustituye al criterio profesional ni a la normativa aplicable.
+
 Aplicación web (PWA) para redactar **actas de visita de coordinación de seguridad y salud** en obra y generar el documento Word.
 
 **Versión 1.3** · 19/12/2026 · Autor: Javier Peña Alcalde
