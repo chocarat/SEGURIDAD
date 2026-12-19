@@ -83,7 +83,7 @@ const FONTS=['Arial','Calibri','Cambria','Times New Roman','Verdana','Tahoma','G
 const FMT0={font:'Arial',size:10,porFila:1,alto:9.5,subcarpeta:false};
 let DIR=null;
 const hasDir=typeof window.showDirectoryPicker==='function';
-const VERSION='1.4.3',FECHA_V='11/12/2026',AUTOR='Javier Peña Alcalde';
+const VERSION='1.0',FECHA_V='19/12/2026',AUTOR='Javier Peña Alcalde';
 const TITULO='ACTA DE VISITA DE COORDINACIÓN DE SEGURIDAD Y SALUD';
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -283,7 +283,7 @@ async function setLogo(inp){const f=inp.files[0];if(!f)return;const r=await redu
 async function addLogosObra(inp){try{for(const f of inp.files){const r=await reduce(f,500,'image/png');O().logos.push(r)}}catch(e){alert('Error con el logo: '+e.message)}inp.value='';save();render()}
 function delLogoObra(i){O().logos.splice(i,1);save();render()}
 function dictar(id){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){alert('Usa el micrófono del teclado del móvil.');return}
-  const r=new R();r.lang='es-ES';r.onresult=e=>{const t=e.results[0][0].transcript,el=document.getElementById(id);el.value+=(el.value?' ':'')+t;el.dispatchEvent(new Event('input'))};r.start()}
+  const r=new R();r.lang='es-ES';r.onresult=e=>{let t=e.results[0][0].transcript.trim();t=t.charAt(0).toUpperCase()+t.slice(1);const el=document.getElementById(id),pv=el.value.trim();el.value=pv?(/[.!?:]$/.test(pv)?pv+' ':pv+'. ')+t:t;el.dispatchEvent(new Event('input'))};r.start()}
 async function elegirCarpeta(){
   if(!hasDir){alert('Este navegador no permite elegir una carpeta. Los Word se compartirán con el menú Compartir.');return}
   try{const h=await window.showDirectoryPicker({mode:'readwrite',id:'seguridad',startIn:'documents'});DIR=h;await kvSet('dir',h);render()}
@@ -315,7 +315,9 @@ async function exportar(){
 async function importar(inp){const f=inp.files[0];if(f){const t=await f.text();if(/^\s*\{\s*"tipo"\s*:\s*"obras?"/.test(t)){alert('Este archivo es de una obra. Impórtalo desde Inicio › Importar obra.');inp.value='';return}}if(f&&confirm('Esto reemplaza los datos actuales. ¿Continuar?')){S=JSON.parse(await f.text());norm();await kvSet('state',S);go('home')}}
 const b64=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
 const fmtL=f=>f?new Date(f+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
-const capitalizar=t=>t?String(t).replace(/(^\s*|[.!?]\s+|\n\s*)([a-záéíóúüñ])/g,(m,p,c)=>p+c.toUpperCase()):t;
+function cap(t){return String(t||'').replace(/(^\s*|[.!?]\s+|\n\s*)([a-záéíóúüñ])/g,(m,a,b)=>a+b.toUpperCase())}
+function fin(t){t=cap(String(t||'').trim());return t&&!/[.!?:;]$/.test(t)?t+'.':t}
+const capitalizar=fin;
 const fmtC=f=>f?f.split('-').reverse().join('/'):'';
 function loadScript(u){return new Promise((ok,ko)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=()=>ko(new Error('No se pudo cargar '+u));document.head.appendChild(s)})}
 async function loadDocx(){for(const u of ['https://unpkg.com/docx@9/dist/index.iife.js','https://cdn.jsdelivr.net/npm/docx@9/dist/index.iife.js']){try{await loadScript(u);if(typeof docx!=='undefined')return}catch(_){}}throw new Error('No se pudo cargar la librería docx (¿sin conexión?)')}
@@ -382,7 +384,7 @@ async function generar0(){
     if(!list.length)return;kids.push(title(ttl,true));const rows=[];
     for(let i=0;i<list.length;i+=n){rows.push(row(Array.from({length:n},(_,j)=>{const f=list[i+j];if(!f)return cell([new d.Paragraph('')],colW);
       let w=maxW,h=w*f.h/f.w;if(h>maxH){h=maxH;w=h*f.w/f.h}
-      return cell([new d.Paragraph({alignment:AL.CENTER,spacing:{after:40},children:[new d.ImageRun({data:b64(f.data),type:'jpg',transformation:{width:Math.round(w),height:Math.round(h)}})]}),...pp((doc?'Doc. ':'Foto ')+(i+j+1)+(f.pie?'. '+f.pie:''),{s:sz-2,al:AL.CENTER})],colW)})))}
+      return cell([new d.Paragraph({alignment:AL.CENTER,spacing:{after:40},children:[new d.ImageRun({data:b64(f.data),type:'jpg',transformation:{width:Math.round(w),height:Math.round(h)}})]}),...pp((doc?'Doc. ':'Foto ')+(i+j+1)+(f.pie?'. '+cap(f.pie):''),{s:sz-2,al:AL.CENTER})],colW)})))}
     kids.push(table(rows,Array(n).fill(colW)))};
   gal(a.fotos.filter(f=>!f.doc),'FOTOS DE LA VISITA',false);gal(a.fotos.filter(f=>f.doc),'ESQUEMAS Y DOCUMENTOS',true);
   gal(nuevI.flatMap(i=>(i.fotos||[]).map(f=>({...f,pie:'Incidencia nº '+i.num+(f.pie?'. '+f.pie:'')}))),'FOTOS DE LAS INCIDENCIAS',false);
